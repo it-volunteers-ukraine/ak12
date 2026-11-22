@@ -19,7 +19,7 @@ services:
     profiles:
       - dev
 
-  # Production service (uses local PostgreSQL 17)
+  # Local integration-test service built from the production Dockerfile.
   prod:
     build:
       context: .
@@ -32,24 +32,17 @@ services:
       - NEXT_TELEMETRY_DISABLED=1
       - HOSTNAME=0.0.0.0
       - PORT=3000
+      - DB_CLIENT=postgres
       - POSTGRES_HOST=database
-      - STORAGE_CLIENT=minio
-      - STORAGE_ENDPOINT=http://minio:9000
-      - STORAGE_ACCESS_KEY=${STORAGE_ACCESS_KEY:-minioadmin}
-      - STORAGE_SECRET_KEY=${STORAGE_SECRET_KEY:-minioadmin}
-      - STORAGE_BUCKET=${STORAGE_BUCKET:-ak12}
-      - STORAGE_MEDIA_FOLDER=${STORAGE_MEDIA_FOLDER:-ak12}
     env_file:
       - .env
     depends_on:
       database:
         condition: service_healthy
-      minio-init:
-        condition: service_completed_successfully
     networks:
       - default
 
-  # Production database service (PostgreSQL 17)
+  # Disposable/local PostgreSQL service for Compose testing.
   database:
     image: postgres:17-alpine
     restart: unless-stopped
@@ -63,6 +56,7 @@ services:
       - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-password}
       - POSTGRES_DB=${POSTGRES_DB:-ak12}
       - CLOUDINARY_CLOUD_NAME=${CLOUDINARY_CLOUD_NAME:-}
+      - SEED_SAMPLE_DATA=${SEED_SAMPLE_DATA:-false}
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-admin} -d ${POSTGRES_DB:-ak12}"]
       interval: 10s
@@ -77,6 +71,7 @@ services:
     restart: unless-stopped
     command: server /data --console-address ":9001"
     environment:
+      # These defaults are for the opt-in local storage profile only.
       MINIO_ROOT_USER: ${STORAGE_ACCESS_KEY:-minioadmin}
       MINIO_ROOT_PASSWORD: ${STORAGE_SECRET_KEY:-minioadmin}
     volumes:
@@ -86,6 +81,8 @@ services:
       - "127.0.0.1:9001:9001"
     networks:
       - default
+    profiles:
+      - local-storage
   minio-init:
     image: docker.io/rancher/mirrored-minio-mc:RELEASE.2023-06-28T21-54-17Z
     depends_on:
@@ -112,6 +109,8 @@ services:
         mc mb --ignore-existing "minio/$$STORAGE_BUCKET"
     networks:
       - default
+    profiles:
+      - local-storage
 
 volumes:
   postgres_data:

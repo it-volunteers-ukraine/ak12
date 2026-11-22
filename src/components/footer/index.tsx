@@ -20,6 +20,7 @@ export const Footer = ({ contacts, content, menu }: FooterProps) => {
   const translations = useTranslations("footer");
 
   const styles = getStyles();
+  const copyright = content?.copyright?.replace(/^©(?:\s*\d{4})?\.?\s*/, "").trimStart();
 
   const handleClickMenu = (idSection: string | undefined) => {
     if (idSection) {
@@ -102,7 +103,7 @@ export const Footer = ({ contacts, content, menu }: FooterProps) => {
       </div>
       <div className={styles.containerCopyright}>
         <p className={styles.copyrightText}>
-          © {new Date().getFullYear()}. {content?.copyright}
+          © {new Date().getFullYear()}. {copyright}
         </p>
         <p className={styles.copyrightText}>{content?.copyrightOwner}</p>
       </div>

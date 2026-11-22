@@ -542,7 +542,38 @@ VALUES ('hero',
         (SELECT id FROM language WHERE code = 'en'))
 ON CONFLICT (section_key, language_id) DO NOTHING;
 
+\if :cloudinary_enabled
+\else
+UPDATE site_content
+SET content = CASE section_key
+    WHEN 'hero' THEN
+        jsonb_set(content, '{backgroundImage}', 'null'::jsonb)
+    WHEN 'transfer' THEN
+        jsonb_set(content, '{backgroundImage}', 'null'::jsonb)
+    WHEN 'contract-18-24' THEN
+        jsonb_set(content, '{imgContent,backgroundImage}', 'null'::jsonb)
+    WHEN 'about' THEN
+        jsonb_set(
+            content,
+            '{content,gallery}',
+            COALESCE(
+                (
+                    SELECT jsonb_agg(
+                        jsonb_set(item - 'publicId', '{secureUrl}', '""'::jsonb)
+                        ORDER BY ordinality
+                    )
+                    FROM jsonb_array_elements(content #> '{content,gallery}')
+                        WITH ORDINALITY AS gallery(item, ordinality)
+                ),
+                '[]'::jsonb
+            )
+        )
+    ELSE content
+END
+WHERE position('__CLOUDINARY_CLOUD_NAME__' IN content::text) > 0;
+\endif
 
+\if :seed_sample_data
 INSERT INTO vacancy (position, slug, description, type, salary_min, salary_max, is_active, sort_order, language_id)
 VALUES ('Кухар',
         'kukhar',
@@ -1081,3 +1112,4 @@ VALUES ('157 BRIGADE',
         110,
         (SELECT id FROM language WHERE code = 'en'))
 ON CONFLICT (slug, language_id) DO NOTHING;
+\endif
