@@ -73,7 +73,7 @@ const defaultHeaderAndFooterContent = {
     footer: {
       title: "12-й Армійський корпус",
       description: "Залишайте заявку або звертайтеся через офіційні канали зв’язку.",
-      copyright: "© 12 АК",
+      copyright: "Усі права захищено.",
       copyrightOwner: "12-й Армійський корпус",
       logoImg: null,
     },
@@ -95,7 +95,7 @@ const defaultHeaderAndFooterContent = {
     footer: {
       title: "12th Army Corps",
       description: "Submit an application or reach out through official communication channels.",
-      copyright: "© 12 AC",
+      copyright: "All rights reserved.",
       copyrightOwner: "12th Army Corps",
       logoImg: null,
     },

@@ -217,9 +217,10 @@ podman compose logs database
 Схема:
 
 - `postgres-init/01-init.sql` — основна схема;
-- `postgres-init/02-seed-data.sql` — початкові дані сайту та приклади вакансій і підрозділів;
-- `postgres-init/02-examples.sql.template` — шаблон прикладових даних;
-- `postgres-init/02-examples.sh` — допоміжний приклад.
+- `postgres-init/02-seed-data.sql.template` — початковий контент сайту та приклади вакансій і підрозділів;
+- `postgres-init/02-seed-data.sh` — підставляє назву Cloudinary cloud і завантажує шаблон через `psql`.
+
+Compose передає `CLOUDINARY_CLOUD_NAME` у контейнер PostgreSQL. Дані додаються лише якщо змінну налаштовано; без неї скрипт навмисно пропускає seed.
 
 Зміна SQL-файла не мігрує вже існуючу базу автоматично. Для робочої бази потрібні погоджені міграції або окреме ручне виконання SQL.
 

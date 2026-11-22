@@ -159,9 +159,10 @@ podman compose logs database
 Important files:
 
 - `postgres-init/01-init.sql` — main schema;
-- `postgres-init/02-seed-data.sql` — initial site content and sample vacancies and subdivisions;
-- `postgres-init/02-examples.sql.template` — example data template;
-- `postgres-init/02-examples.sh` — helper example.
+- `postgres-init/02-seed-data.sql.template` — initial site content and sample vacancies and subdivisions;
+- `postgres-init/02-seed-data.sh` — substitutes the Cloudinary cloud name and pipes the template to `psql`.
+
+Compose passes `CLOUDINARY_CLOUD_NAME` to the PostgreSQL container. Seed data is loaded only when the variable is configured; otherwise, the script intentionally skips seeding.
 
 Changing an initialization SQL file does not migrate an existing database. Use an approved migration or explicitly reviewed SQL operation.
 

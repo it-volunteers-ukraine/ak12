@@ -123,7 +123,7 @@ describe("contentService.get", () => {
       },
       footer: {
         title: "12th Army Corps",
-        copyright: "© 12 AC",
+        copyright: "All rights reserved.",
       },
     });
     expect(result?.header.links).toContainEqual({ idSection: "about", label: "About the Corps" });
