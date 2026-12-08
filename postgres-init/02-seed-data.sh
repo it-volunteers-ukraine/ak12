@@ -32,7 +32,9 @@ esac
 echo "02-seed-data.sh: sample data enabled: ${seed_samples}."
 
 if [ "$cloudinary_enabled" = true ]; then
-  sed "s|__CLOUDINARY_CLOUD_NAME__|${CLOUDINARY_CLOUD_NAME}|g" "$template"
+  # Escape characters that are special in a sed replacement (\, | delimiter, &).
+  escaped_cloud_name=$(printf '%s' "$CLOUDINARY_CLOUD_NAME" | sed 's/[\\|&]/\\&/g')
+  sed "s|__CLOUDINARY_CLOUD_NAME__|${escaped_cloud_name}|g" "$template"
 else
   cat "$template"
 fi | psql -v ON_ERROR_STOP=1 \

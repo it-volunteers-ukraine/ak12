@@ -571,6 +571,19 @@ SET content = CASE section_key
     ELSE content
 END
 WHERE position('__CLOUDINARY_CLOUD_NAME__' IN content::text) > 0;
+
+-- Fail loudly if a seeded section still contains the placeholder after cleanup, so a new
+-- Cloudinary image added to the seed cannot silently end up as a broken URL.
+DO $$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM site_content
+        WHERE position('__CLOUDINARY_CLOUD_NAME__' IN content::text) > 0
+    ) THEN
+        RAISE EXCEPTION 'Seed still contains __CLOUDINARY_CLOUD_NAME__; extend the cleanup UPDATE above.';
+    END IF;
+END
+$$;
 \endif
 
 \if :seed_sample_data
