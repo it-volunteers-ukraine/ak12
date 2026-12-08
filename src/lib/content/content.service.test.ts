@@ -6,6 +6,7 @@ import { SECTION_KEYS } from "@/constants";
 import { contentService } from "@/lib/content/content.service";
 import { databaseClient } from "@/lib/database/database-client";
 import { languageService } from "@/lib/language/language.service";
+import { feedbackContentSchema, headerAndFooterContentSchema } from "@/schemas";
 
 jest.mock("@/lib/logger/logger", () => ({
   logger: { error: jest.fn(), info: jest.fn() },
@@ -37,8 +38,7 @@ const mockFindContent = (response: { data: any; error: any }) => {
   const limit = jest.fn(() => ({ maybeSingle }));
   const order = jest.fn(() => ({ limit }));
   const eqLanguage = jest.fn(() => ({ order }));
-  const eqActive = jest.fn(() => ({ eq: eqLanguage }));
-  const eqSection = jest.fn(() => ({ eq: eqActive }));
+  const eqSection = jest.fn(() => ({ eq: eqLanguage }));
   const select = jest.fn(() => ({ eq: eqSection }));
 
   mockedSupabase.from.mockReturnValueOnce({ select } as any);
@@ -84,6 +84,72 @@ describe("contentService.get", () => {
       locale: "uk",
       schema: testSchema,
       section: SECTION_KEYS.ABOUT,
+    });
+
+    expect(result).toBeNull();
+  });
+
+  it("returns default feedback content when no record exists", async () => {
+    mockFindContent({ data: null, error: null });
+
+    const result = await contentService.get({
+      locale: "uk",
+      schema: feedbackContentSchema,
+      section: SECTION_KEYS.FEEDBACK,
+    });
+
+    expect(result).toMatchObject({
+      form: {
+        title: "Зворотний зв’язок",
+        buttonSubmit: "Надіслати",
+      },
+      contacts: { info: [], socialLinks: [] },
+    });
+  });
+
+  it("returns default header and footer content when no record exists", async () => {
+    mockFindContent({ data: null, error: null });
+
+    const result = await contentService.get({
+      locale: "en",
+      schema: headerAndFooterContentSchema,
+      section: SECTION_KEYS.HEADER,
+    });
+
+    expect(result).toMatchObject({
+      header: {
+        logoText: "12th Army Corps",
+      },
+      footer: {
+        title: "12th Army Corps",
+        copyright: "All rights reserved.",
+      },
+    });
+    expect(result?.header.links).toContainEqual({ idSection: "about", label: "About the Corps" });
+  });
+
+  it("does not return defaults for a deactivated section", async () => {
+    mockFindContent({
+      data: { id: "1", content: { form: {} }, is_active: false },
+      error: null,
+    });
+
+    const result = await contentService.get({
+      locale: "en",
+      schema: feedbackContentSchema,
+      section: SECTION_KEYS.FEEDBACK,
+    });
+
+    expect(result).toBeNull();
+  });
+
+  it("does not return defaults when the content lookup fails", async () => {
+    mockFindContent({ data: null, error: { message: "database unavailable" } });
+
+    const result = await contentService.get({
+      locale: "en",
+      schema: feedbackContentSchema,
+      section: SECTION_KEYS.FEEDBACK,
     });
 
     expect(result).toBeNull();
@@ -177,7 +243,7 @@ describe("contentService.save", () => {
     expect(mockedSupabase.from).not.toHaveBeenCalled();
   });
 
-  it("handles thrown error in update", async () => {
+  it("returns failure when update reports a database error", async () => {
     mockFindContent({
       data: { id: "1", content: { title: "old", count: 1 } },
       error: null,
@@ -198,7 +264,7 @@ describe("contentService.save", () => {
     expect(result.success).toBe(false);
   });
 
-  it("handles thrown error in insert", async () => {
+  it("returns failure when insert reports a database error", async () => {
     mockFindContent({ data: null, error: null });
 
     const insert = jest.fn().mockResolvedValue({ error: { message: "fail" } });
@@ -239,13 +305,11 @@ describe("timestamp logic coverage", () => {
       select: () => ({
         eq: () => ({
           eq: () => ({
-            eq: () => ({
-              order: () => ({
-                limit: () => ({
-                  maybeSingle: async () => ({
-                    data: { updated_at: mockDate },
-                    error: null,
-                  }),
+            order: () => ({
+              limit: () => ({
+                maybeSingle: async () => ({
+                  data: { updated_at: mockDate },
+                  error: null,
                 }),
               }),
             }),
@@ -267,13 +331,11 @@ describe("timestamp logic coverage", () => {
       select: () => ({
         eq: () => ({
           eq: () => ({
-            eq: () => ({
-              order: () => ({
-                limit: () => ({
-                  maybeSingle: async () => ({
-                    data: { updated_at: "bad-date" },
-                    error: null,
-                  }),
+            order: () => ({
+              limit: () => ({
+                maybeSingle: async () => ({
+                  data: { updated_at: "bad-date" },
+                  error: null,
                 }),
               }),
             }),

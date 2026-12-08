@@ -10,9 +10,9 @@
 - редагування контенту, вакансій і підрозділів через адмін-панель;
 - надсилання форми зворотного зв'язку через SMTP;
 - Supabase + Cloudinary для dev;
-- PostgreSQL 17 + MinIO для production;
+- PostgreSQL + S3-сумісне сховище для production;
 - двофакторна автентифікація TOTP;
-- запуск через Node.js або Podman/Docker Compose.
+- локальне тестування змін через Node.js або Podman/Docker Compose.
 
 ### Швидкий старт
 
@@ -22,7 +22,7 @@ npm ci
 npm run dev
 ```
 
-Для production у контейнері:
+Для локального integration-тестування production Dockerfile разом із PostgreSQL:
 
 ```bash
 podman compose up --build prod
@@ -40,9 +40,9 @@ A bilingual military unit website with a public-facing site and a protected admi
 - content, vacancy, and subdivision management through the admin panel;
 - feedback form submissions delivered via SMTP email service;
 - Supabase + Cloudinary for development;
-- PostgreSQL 17 + MinIO for production;
+- PostgreSQL + S3-compatible storage for production;
 - TOTP two-factor authentication;
-- Node.js and Podman/Docker Compose workflows.
+- local change testing through Node.js and Podman/Docker Compose.
 
 ### Quick start
 
@@ -52,7 +52,7 @@ npm ci
 npm run dev
 ```
 
-For production containers:
+For local integration testing of the production Dockerfile with PostgreSQL:
 
 ```bash
 podman compose up --build prod

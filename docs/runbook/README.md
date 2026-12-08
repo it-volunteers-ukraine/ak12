@@ -7,9 +7,10 @@
 | Профіль | База даних | Сховище/інфраструктура | Команда |
 | --- | --- | --- | --- |
 | `dev` | Supabase | Cloudinary | `npm run dev` або `podman compose --profile dev up dev` |
-| `prod` | PostgreSQL 17 | MinIO | `podman compose up --build prod` |
+| `prod` (Compose) | Локальний PostgreSQL 17 | Сховище з `.env` або локальний MinIO | `podman compose up --build prod` |
+| `local-storage` | — | Локальний MinIO для тестування | `podman compose --profile local-storage up -d minio minio-init` |
 
-Production-ціль — PostgreSQL + MinIO, але поточний upload-путь ще використовує Cloudinary за замовчуванням. MinIO налаштований для production, а міграцію сховища ще не завершено; Cloudinary-змінні треба залишити до злиття та перевірки перемикача сховища.
+Compose призначений для локального тестування змін. Сервіс `prod` запускає production build застосунку, але не означає production-розгортання: Compose також може запускати локальну БД і тестовий MinIO. У production збирайте/запускайте застосунок через `Dockerfile` окремо від вручну налаштованих PostgreSQL і MinIO (або іншого storage-провайдера). Не використовуйте локальні Compose credentials у production. `.env.example` орієнтований на dev (Supabase + Cloudinary); локальний Compose `prod` перемикає БД на PostgreSQL, а для тестування з локальним MinIO окремо встановіть `STORAGE_CLIENT=minio`.
 
 ## 2. Вимоги
 
@@ -49,18 +50,18 @@ cp .env.example .env
 
 У Windows скопіюйте `.env.example` у `.env` через Провідник або PowerShell.
 
-Файл `.env` не можна комітити. У production Compose читає його через `env_file` і передає значення контейнеру; сам файл не копіюється в production-образ. Сервіс `database` отримує лише PostgreSQL-змінні.
+Файл `.env` не можна комітити. У Compose він передається локальному сервісу застосунку через `env_file`; сам файл не копіюється в Docker-образ. Параметри production-середовища передавайте контейнеру під час запуску. Сервіс `database` у Compose отримує параметри локальної PostgreSQL, `CLOUDINARY_CLOUD_NAME` для підстановки в seed і прапорець `SEED_SAMPLE_DATA`.
 
 ### PostgreSQL
 
 | Змінна | Призначення |
 | --- | --- |
-| `POSTGRES_HOST` | `localhost` для локальної БД; у `prod` Compose встановлює `database`. |
+| `POSTGRES_HOST` | Хост PostgreSQL; у локальному Compose-сервісі `prod` встановлюється як `database`. |
 | `POSTGRES_PORT` | Порт, зазвичай `5432`. |
 | `POSTGRES_USER` | Користувач БД. |
 | `POSTGRES_PASSWORD` | Пароль користувача БД. |
 | `POSTGRES_DB` | Назва БД, зазвичай `ak12`. |
-| `DB_CLIENT` | `supabase` для dev або `postgres` для prod. |
+| `DB_CLIENT` | `supabase` для dev або `postgres` при підключенні до PostgreSQL; локальний Compose `prod` встановлює `postgres`. |
 
 ### Supabase — dev
 
@@ -79,18 +80,20 @@ cp .env.example .env
 | `CLOUDINARY_API_SECRET` | API secret. |
 | `CLOUDINARY_MEDIA_FOLDER` | Папка для зображень. |
 
-### MinIO — production Compose
+### Storage provider
 
 | Змінна | Призначення |
 | --- | --- |
-| `STORAGE_ENDPOINT` | URL MinIO endpoint для app. |
-| `STORAGE_ACCESS_KEY` | Користувач MinIO / access key. |
-| `STORAGE_SECRET_KEY` | Пароль MinIO / secret key. |
+| `STORAGE_ENDPOINT` | URL S3-сумісного endpoint для app; наприклад `http://minio:9000` у Compose-мережі. |
+| `STORAGE_ACCESS_KEY` | Access key обраного провайдера. |
+| `STORAGE_SECRET_KEY` | Secret key обраного провайдера. |
 | `STORAGE_BUCKET` | Назва bucket. |
 | `STORAGE_MEDIA_FOLDER` | Папка для медіа у bucket. |
-| `STORAGE_CLIENT` | `minio` для production; `cloudinary` залишається активним до завершення міграції. |
+| `STORAGE_CLIENT` | `minio` для S3-сумісного endpoint або `cloudinary`. |
 
-Файл `.env.example` все ще містить Cloudinary-конфігурацію для dev, а MinIO-змінні також передбачені для production. Активний upload-код усе ще використовує Cloudinary за замовчуванням, доки MinIO-перемикач не буде злитий і перевірений.
+Значення зі `STORAGE_*` у `.env` передаються застосунку без перевизначення з боку Compose. `.env.example` обирає Cloudinary для dev. Для локального MinIO задайте `STORAGE_CLIENT=minio`, `STORAGE_ENDPOINT=http://minio:9000`, `STORAGE_ACCESS_KEY=minioadmin` і `STORAGE_SECRET_KEY=minioadmin` у `.env` (або власні однакові ключі для MinIO й app), а тоді запустіть профіль `local-storage`. Ці стандартні ключі — лише для локального тестування. Без профілю застосунок використовує налаштований зовнішній endpoint або Cloudinary.
+
+Локальний MinIO публікує API й консоль лише на `127.0.0.1` та створює bucket через `minio-init`. Образ MinIO зафіксовано за digest; перевірте його походження перед використанням поза локальним тестуванням.
 
 ### SMTP (відправка пошти)
 
@@ -154,7 +157,7 @@ POSTGRES_HOST=localhost
 POSTGRES_PORT=5432
 ```
 
-## 6. Production у Podman/Docker
+## 6. Локальне integration-тестування через Compose
 
 Запуск у foreground:
 
@@ -169,7 +172,13 @@ podman compose up -d --build prod
 podman compose ps
 ```
 
-Compose підніме `database`, `prod` і MinIO. Перевірка логів:
+Ця команда запускає локальні `database` і `prod` контейнери для тестування. Сервіс `prod` будується з production Dockerfile, але стек не є production-розгортанням. Щоб перевірити застосунок із локальним MinIO, спочатку запустіть:
+
+```bash
+podman compose --profile local-storage up -d minio minio-init
+```
+
+Для цього задайте `STORAGE_CLIENT=minio`, `STORAGE_ENDPOINT=http://minio:9000`, bucket та однакові локальні ключі в `.env`. Дочекайтеся успішного завершення `minio-init` перед запуском `prod`. Перевірка логів:
 
 ```bash
 podman compose logs -f prod
@@ -203,7 +212,7 @@ podman compose down
 
 ## 7. База даних
 
-PostgreSQL у Compose використовує volume `postgres_data`. Скрипти з `postgres-init/` виконуються автоматично лише під час першого створення порожнього data directory.
+Локальна PostgreSQL у Compose використовує volume `postgres_data`. Скрипти з `postgres-init/` виконуються автоматично лише під час першого створення порожнього data directory.
 
 Перевірка:
 
@@ -215,12 +224,16 @@ podman compose logs database
 Схема:
 
 - `postgres-init/01-init.sql` — основна схема;
-- `postgres-init/02-examples.sql.template` — шаблон прикладових даних;
-- `postgres-init/02-examples.sh` — допоміжний приклад.
+- `postgres-init/02-seed-data.sql.template` — початковий контент сайту та опційні приклади вакансій і підрозділів;
+- `postgres-init/02-seed-data.sh` — підставляє назву Cloudinary cloud і завантажує шаблон через `psql`.
+
+Compose передає `CLOUDINARY_CLOUD_NAME` у локальний контейнер PostgreSQL. Seed запускається і без цієї змінної: Cloudinary-посилання на зображення в початковому контенті прибираються, а тексти й інші поля зберігаються. Якщо змінну задано, назва Cloudinary підставляється в посилання. `.env.example` вмикає демонстраційні вакансії та підрозділи через `SEED_SAMPLE_DATA=true`; встановіть `false`, якщо не хочете додавати їх під час першої ініціалізації бази. Якщо змінну не задано, Compose використовує `false`. Ініціалізаційні скрипти не запускаються повторно для вже створеного PostgreSQL volume.
 
 Зміна SQL-файла не мігрує вже існуючу базу автоматично. Для робочої бази потрібні погоджені міграції або окреме ручне виконання SQL.
 
-Для локального PostgreSQL:
+Для production окремо запустіть образ застосунку, зібраний із `Dockerfile`, і передайте йому runtime-конфігурацію для вручну налаштованих PostgreSQL і MinIO/S3. Compose та його локальні volumes/credentials для production не використовуються.
+
+Для окремо встановленого локального PostgreSQL:
 
 ```bash
 psql -h localhost -U <user> -d <database> -f postgres-init/01-init.sql
@@ -292,7 +305,7 @@ npm run start:prod
 
 ### Не працює завантаження зображень
 
-Для dev перевірте Cloudinary-змінні. Для prod перевірте MinIO-контейнер, bucket і доступи, але не видаляйте Cloudinary-конфігурацію, поки upload-перемикач не буде злитий і перевірений.
+Для dev перевірте Cloudinary-змінні. Для prod перевірте endpoint, клієнт і облікові дані обраного storage-провайдера; вбудований MinIO запускається лише через профіль `local-storage`.
 
 ### Не надсилаються листи (SMTP)
 

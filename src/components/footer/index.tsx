@@ -20,6 +20,9 @@ export const Footer = ({ contacts, content, menu }: FooterProps) => {
   const translations = useTranslations("footer");
 
   const styles = getStyles();
+  // Strips a leading "© <year>." (optionally prefixed with "Copyright") from the stored text,
+  // because the current year and the symbol are rendered separately below.
+  const copyright = content?.copyright?.replace(/^(?:copyright\s*)?©\s*(?:\d{4}\b\.?\s*)?/i, "");
 
   const handleClickMenu = (idSection: string | undefined) => {
     if (idSection) {
@@ -102,7 +105,7 @@ export const Footer = ({ contacts, content, menu }: FooterProps) => {
       </div>
       <div className={styles.containerCopyright}>
         <p className={styles.copyrightText}>
-          © {new Date().getFullYear()}. {content?.copyright}
+          © {new Date().getFullYear()}. {copyright}
         </p>
         <p className={styles.copyrightText}>{content?.copyrightOwner}</p>
       </div>
