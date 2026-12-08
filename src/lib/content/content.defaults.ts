@@ -102,6 +102,14 @@ const defaultHeaderAndFooterContent = {
   },
 } satisfies LocaleContent<HeaderAndFooterContent>;
 
+/**
+ * Returns the built-in fallback content for a section, used when no `site_content` row exists.
+ *
+ * @param section - Key of the content section.
+ * @param locale - Locale of the requested content.
+ * @returns Default content for the feedback and header/footer sections, or `null` for sections
+ * that have no defaults.
+ */
 export const getDefaultContent = (section: SectionKey, locale: Locale): DefaultContent | null => {
   switch (section) {
     case SECTION_KEYS.FEEDBACK:

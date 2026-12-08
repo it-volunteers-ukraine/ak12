@@ -38,8 +38,7 @@ const mockFindContent = (response: { data: any; error: any }) => {
   const limit = jest.fn(() => ({ maybeSingle }));
   const order = jest.fn(() => ({ limit }));
   const eqLanguage = jest.fn(() => ({ order }));
-  const eqActive = jest.fn(() => ({ eq: eqLanguage }));
-  const eqSection = jest.fn(() => ({ eq: eqActive }));
+  const eqSection = jest.fn(() => ({ eq: eqLanguage }));
   const select = jest.fn(() => ({ eq: eqSection }));
 
   mockedSupabase.from.mockReturnValueOnce({ select } as any);
@@ -127,6 +126,21 @@ describe("contentService.get", () => {
       },
     });
     expect(result?.header.links).toContainEqual({ idSection: "about", label: "About the Corps" });
+  });
+
+  it("does not return defaults for a deactivated section", async () => {
+    mockFindContent({
+      data: { id: "1", content: { form: {} }, is_active: false },
+      error: null,
+    });
+
+    const result = await contentService.get({
+      locale: "en",
+      schema: feedbackContentSchema,
+      section: SECTION_KEYS.FEEDBACK,
+    });
+
+    expect(result).toBeNull();
   });
 
   it("does not return defaults when the content lookup fails", async () => {
@@ -291,13 +305,11 @@ describe("timestamp logic coverage", () => {
       select: () => ({
         eq: () => ({
           eq: () => ({
-            eq: () => ({
-              order: () => ({
-                limit: () => ({
-                  maybeSingle: async () => ({
-                    data: { updated_at: mockDate },
-                    error: null,
-                  }),
+            order: () => ({
+              limit: () => ({
+                maybeSingle: async () => ({
+                  data: { updated_at: mockDate },
+                  error: null,
                 }),
               }),
             }),
@@ -319,13 +331,11 @@ describe("timestamp logic coverage", () => {
       select: () => ({
         eq: () => ({
           eq: () => ({
-            eq: () => ({
-              order: () => ({
-                limit: () => ({
-                  maybeSingle: async () => ({
-                    data: { updated_at: "bad-date" },
-                    error: null,
-                  }),
+            order: () => ({
+              limit: () => ({
+                maybeSingle: async () => ({
+                  data: { updated_at: "bad-date" },
+                  error: null,
                 }),
               }),
             }),

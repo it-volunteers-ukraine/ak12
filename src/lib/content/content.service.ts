@@ -11,18 +11,35 @@ import { languageService } from "@/lib/language/language.service";
 import { getDefaultContent } from "@/lib/content/content.defaults";
 
 export type ActionResponse<T = void> = { success: true; data?: T } | { success: false; error: string };
+
+/** Parameters for {@link contentService.get}. */
 interface GetSafeParams<Schema extends z.ZodType> {
+  /** Locale of the content row to read. */
   locale: Locale;
+  /** Zod schema the stored (or default) content is validated against. */
   schema: Schema;
+  /** Key of the content section to read. */
   section: SectionKey;
 }
+
+/** Parameters for {@link contentService.save}. */
 interface SaveParams<Schema extends z.ZodType> {
+  /** Locale of the content row to write. */
   locale: Locale;
+  /** Zod schema the raw content is validated against before it is persisted. */
   schema: Schema;
+  /** Unvalidated content, typically straight from a form submission. */
   rawContent: unknown;
+  /** Key of the content section to write. */
   sectionKey: SectionKey;
 }
 
+/**
+ * Parses a JSON string stored in the `content` column (double-encoded content).
+ *
+ * @param value - JSON string to parse.
+ * @returns The parsed value, or `null` if `value` is not valid JSON.
+ */
 const safeParseContent = (value: string): unknown => {
   try {
     return JSON.parse(value);
@@ -31,14 +48,24 @@ const safeParseContent = (value: string): unknown => {
   }
 };
 
+/**
+ * Finds the `site_content` row for a section and locale (cached per request).
+ *
+ * Rows are looked up regardless of `is_active`, so a deactivated section is not mistaken for a
+ * missing one (which would fall back to the default content).
+ *
+ * @param sectionKey - Key of the content section.
+ * @param locale - Locale of the content row.
+ * @returns The row (`id`, `content`, `updated_at`, `is_active`) if it exists, `null` if no row
+ * exists for the section/locale, or `undefined` if the database lookup failed.
+ */
 const _findContentRecord = cache(async (sectionKey: SectionKey, locale: Locale) => {
   const languageRow = await languageService.ensure(locale);
 
   const { data, error } = await databaseClient
     .from("site_content")
-    .select("id, content, updated_at")
+    .select("id, content, updated_at, is_active")
     .eq("section_key", sectionKey)
-    .eq("is_active", true)
     .eq("language_id", languageRow.id)
     .order("updated_at", { ascending: false })
     .limit(1)
@@ -128,16 +155,31 @@ export const contentService = {
     }
   },
 
+  /**
+   * Returns the last-update timestamp of an active section for the given `locale` and `section`.
+   *
+   * @returns The `updated_at` value as an ISO 8601 UTC string, or `null` if the section is missing,
+   * deactivated, the lookup failed, or the stored timestamp is invalid.
+   */
   async getUpdatedAt({ locale, section }: { locale: Locale; section: SectionKey }): Promise<string | null> {
     const record = await _findContentRecord(section, locale);
 
-    if (!record?.updated_at) {
+    if (!record?.updated_at || record.is_active === false) {
       return null;
     }
 
     return normalizeTimestampToIsoUtc(record.updated_at as string);
   },
 
+  /**
+   * Reads and validates the content of a section.
+   *
+   * Falls back to the defaults from `getDefaultContent` only when no row exists for the section and
+   * locale. A deactivated row, a failed lookup, unparsable content or content that does not match
+   * the schema all yield `null`. Arguments are described on {@link GetSafeParams}.
+   *
+   * @returns The validated content, or `null` if it is unavailable or invalid.
+   */
   async get<Schema extends z.ZodType>({
     locale,
     schema,
@@ -153,13 +195,13 @@ export const contentService = {
 
     if (record === null) {
       rawContent = getDefaultContent(section, locale);
-    } else if (!record.content) {
+    } else if (record.is_active === false || !record.content) {
       return null;
     } else {
       rawContent = typeof record.content === "string" ? safeParseContent(record.content) : record.content;
     }
 
-    if (rawContent === null) {
+    if (!rawContent) {
       return null;
     }
 
@@ -174,6 +216,13 @@ export const contentService = {
     return parsed.data;
   },
 
+  /**
+   * Validates content and inserts or updates the section row for the given locale.
+   * Arguments are described on {@link SaveParams}.
+   *
+   * @returns `{ success: true, data }` with the validated content, or `{ success: false, error }`
+   * if validation, the lookup, or the database write fails.
+   */
   async save<Schema extends z.ZodType>({
     locale,
     schema,
