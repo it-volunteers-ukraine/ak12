@@ -29,4 +29,23 @@ describe("Footer", () => {
 
     expect(screen.getByText(`© ${year}. All rights reserved.`)).toBeInTheDocument();
   });
+
+  it("strips a 'Copyright ©' prefix with an older year", () => {
+    const year = new Date().getFullYear();
+
+    render(
+      <Footer
+        contacts={null}
+        menu={null}
+        content={{
+          title: "Unit",
+          description: "Description",
+          copyright: "Copyright © 2024 All rights reserved.",
+          copyrightOwner: "Unit",
+        }}
+      />,
+    );
+
+    expect(screen.getByText(`© ${year}. All rights reserved.`)).toBeInTheDocument();
+  });
 });

@@ -20,7 +20,9 @@ export const Footer = ({ contacts, content, menu }: FooterProps) => {
   const translations = useTranslations("footer");
 
   const styles = getStyles();
-  const copyright = content?.copyright?.replace(/^©(?:\s*\d{4})?\.?\s*/, "").trimStart();
+  // Strips a leading "© <year>." (optionally prefixed with "Copyright") from the stored text,
+  // because the current year and the symbol are rendered separately below.
+  const copyright = content?.copyright?.replace(/^(?:copyright\s*)?©\s*(?:\d{4}\b\.?\s*)?/i, "");
 
   const handleClickMenu = (idSection: string | undefined) => {
     if (idSection) {
